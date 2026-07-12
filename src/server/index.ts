@@ -3,6 +3,7 @@ import { SqliteRepo, RepositoryError } from "../repository/sqlite-repo.ts";
 import type { Repository } from "../repository/repository.ts";
 import { getLlmProvider, type LlmProvider } from "../llm/provider.ts";
 import { suggestAvatars, resolveFlowCharacter } from "../profile/avatar.ts";
+import { resolveFlowBinding } from "../profile/flow-binding.ts";
 import { profileFormPage } from "./profile-page.ts";
 
 export interface ServerOptions {
@@ -63,6 +64,18 @@ export function startServer({ db, port = 4445, repo, llm }: ServerOptions) {
       if (charMatch && req.method === "PUT") {
         const id = decodeURIComponent(charMatch[1]!);
         return handle(() => setCharacter(repository, id, req));
+      }
+
+      // Vínculo com projeto Flow (Story 3.3)
+      const projMatch = pathname.match(/^\/api\/profiles\/([^/]+)\/flow-project$/);
+      if (projMatch && req.method === "PUT") {
+        const id = decodeURIComponent(projMatch[1]!);
+        return handle(() => setFlowProject(repository, id, req));
+      }
+      const bindMatch = pathname.match(/^\/api\/profiles\/([^/]+)\/flow-binding$/);
+      if (bindMatch && req.method === "GET") {
+        const id = decodeURIComponent(bindMatch[1]!);
+        return handle(() => getFlowBinding(repository, id));
       }
 
       return new Response("Not found", { status: 404 });
@@ -150,7 +163,44 @@ async function setCharacter(
     });
   }
   const body = (await req.json().catch(() => ({}))) as { flow_character?: string };
-  // Default: personagem = nome do perfil quando não informado (AC3).
+  // Default: personagem = nome do perfil quando não informado (AC3 da 3.2).
   const character = body.flow_character?.trim() || resolveFlowCharacter(profile);
   return Response.json(repo.setFlowCharacter(id, character));
+}
+
+async function setFlowProject(
+  repo: Repository,
+  id: string,
+  req: Request,
+): Promise<Response> {
+  const body = (await req.json().catch(() => ({}))) as { flow_project_id?: string };
+  if (!body.flow_project_id?.trim()) {
+    return Response.json(
+      { error: "invalid", message: "flow_project_id é obrigatório" },
+      { status: 400 },
+    );
+  }
+  return Response.json(repo.setFlowProject(id, body.flow_project_id));
+}
+
+function getFlowBinding(repo: Repository, id: string): Response {
+  const profile = repo.getProfile(id);
+  if (!profile) {
+    return Response.json({ error: "not_found", message: "perfil não encontrado" }, {
+      status: 404,
+    });
+  }
+  const binding = resolveFlowBinding(profile);
+  if (!binding) {
+    // Perfil incompleto para produção: sem projeto Flow ou sem personagem (AC3).
+    return Response.json(
+      {
+        error: "profile_incomplete",
+        message:
+          "perfil incompleto para produção: exige flow_project_id e flow_character",
+      },
+      { status: 409 },
+    );
+  }
+  return Response.json(binding);
 }

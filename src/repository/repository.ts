@@ -15,6 +15,8 @@ export interface Repository {
   listProfiles(userId: string): Profile[];
   /** Define o personagem do Flow do Perfil (Story 3.2). */
   setFlowCharacter(id: string, flowCharacter: string): Profile;
+  /** Vincula o Perfil a um projeto Flow (Story 3.3). */
+  setFlowProject(id: string, flowProjectId: string): Profile;
 
   // Entidades seguintes (essencias, creatives, copies, cenas) entram nos Épicos 4–5.
 }

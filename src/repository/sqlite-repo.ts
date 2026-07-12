@@ -124,6 +124,22 @@ export class SqliteRepo implements Repository {
     return this.getProfileOrThrow(id);
   }
 
+  setFlowProject(id: string, flowProjectId: string): Profile {
+    const projectId = flowProjectId.trim();
+    if (projectId.length === 0) {
+      throw new RepositoryError("flow_project_id não pode ser vazio", "no_changes");
+    }
+    this.getProfileOrThrow(id);
+    this.db
+      .query(
+        `UPDATE profiles
+           SET flow_project_id = $p, dirty = 1, updated_at = datetime('now')
+         WHERE id = $id`,
+      )
+      .run({ $p: projectId, $id: id });
+    return this.getProfileOrThrow(id);
+  }
+
   private getProfileOrThrow(id: string): Profile {
     const row = this.getProfile(id);
     if (!row) throw new RepositoryError(`perfil ${id} não encontrado`, "not_found");
