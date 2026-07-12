@@ -1,0 +1,18 @@
+import type { Profile, NewProfile, ProfileUpdate } from "./types.ts";
+
+/**
+ * Contrato de acesso a dados. Desacopla o app do SQLite, permitindo
+ * implementações distintas (SqliteRepo em prod, VaultRepo em dev — arquitetura §3).
+ *
+ * A implementação concreta (SqliteRepo) e o CRUD de Perfil são entregues
+ * na Story 3.1. Esta interface é o contrato estável da fundação.
+ */
+export interface Repository {
+  // --- Perfil (Story 3.1) ---
+  createProfile(input: NewProfile): Profile;
+  getProfile(id: string): Profile | null;
+  updateProfile(id: string, patch: ProfileUpdate): Profile;
+  listProfiles(userId: string): Profile[];
+
+  // Entidades seguintes (essencias, creatives, copies, cenas) entram nos Épicos 4–5.
+}
