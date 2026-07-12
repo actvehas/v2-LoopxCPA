@@ -1,0 +1,40 @@
+handoff:
+  from_agent: data-engineer
+  to_agent: sm
+  last_command: create-schema
+  consumed: true
+  date: 2026-07-11
+  pipeline_id: loopx-cpa-saas-v1
+
+  story_context:
+    story_id: null            # ainda não há stories; @sm cria a partir dos épicos do PRD
+    story_path: null
+    story_status: n/a
+    current_task: "Data layer projetado (schema + RLS + plano de migração) a partir do PRD e domain-model"
+    branch: main
+
+  decisions:
+    - "SQLite = fonte de verdade (offline-first); Postgres/Supabase = espelho só de metadados"
+    - "5 entidades do domínio mapeadas: essencias, profiles, creatives(+ref_visual_url), copies, cenas"
+    - "user_id denormalizado em todas as tabelas -> RLS KISS (auth.uid()=user_id), sem joins"
+    - "media_refs e sync_state são LOCAL-ONLY, nunca sobem à nuvem (NFR-2)"
+    - "Essência só sincroniza se sanitized=1 + reviewed_at (invariante NFR-9, reforçado por CHECK)"
+
+  files_modified:
+    - docs/architecture/schema-design.md
+    - docs/architecture/rls-policies.md
+    - docs/architecture/migration-plan.md
+
+  blockers: []
+
+  open_items:
+    - "vsls.transcript: manter local (recomendado) vs sincronizar — confirmar com @architect"
+    - "Cardinalidade Copy<->Criativo: modelado 1:N com status; decidir se precisa UNIQUE approved"
+    - "Soft-delete (deleted_at) para creatives/essencias se auditoria exigir"
+    - "Materialização dos arquivos supabase/migrations/*.sql + push = @devops (exclusivo)"
+
+  next_action: >
+    @sm cria as stories dos Épicos 3 (Perfil/persona), 4 (Biblioteca de Essências)
+    e 5 (Criativo/CopyChief/Cenas) do docs/prd.md. O contrato de dados está estável:
+    referencie schema-design.md (tabelas/colunas) e rls-policies.md (isolamento por tenant)
+    nas stories. Épico 3 precede o 5 (sem persona não há r2v).
