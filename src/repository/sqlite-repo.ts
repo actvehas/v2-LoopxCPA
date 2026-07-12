@@ -108,6 +108,22 @@ export class SqliteRepo implements Repository {
       .all({ $user_id: userId }) as Profile[];
   }
 
+  setFlowCharacter(id: string, flowCharacter: string): Profile {
+    const character = flowCharacter.trim();
+    if (character.length === 0) {
+      throw new RepositoryError("flow_character não pode ser vazio", "no_changes");
+    }
+    this.getProfileOrThrow(id);
+    this.db
+      .query(
+        `UPDATE profiles
+           SET flow_character = $c, dirty = 1, updated_at = datetime('now')
+         WHERE id = $id`,
+      )
+      .run({ $c: character, $id: id });
+    return this.getProfileOrThrow(id);
+  }
+
   private getProfileOrThrow(id: string): Profile {
     const row = this.getProfile(id);
     if (!row) throw new RepositoryError(`perfil ${id} não encontrado`, "not_found");

@@ -13,6 +13,8 @@ export interface Repository {
   getProfile(id: string): Profile | null;
   updateProfile(id: string, patch: ProfileUpdate): Profile;
   listProfiles(userId: string): Profile[];
+  /** Define o personagem do Flow do Perfil (Story 3.2). */
+  setFlowCharacter(id: string, flowCharacter: string): Profile;
 
   // Entidades seguintes (essencias, creatives, copies, cenas) entram nos Épicos 4–5.
 }

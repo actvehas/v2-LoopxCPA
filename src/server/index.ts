@@ -1,12 +1,15 @@
 import type { Database } from "bun:sqlite";
 import { SqliteRepo, RepositoryError } from "../repository/sqlite-repo.ts";
 import type { Repository } from "../repository/repository.ts";
+import { getLlmProvider, type LlmProvider } from "../llm/provider.ts";
+import { suggestAvatars, resolveFlowCharacter } from "../profile/avatar.ts";
 import { profileFormPage } from "./profile-page.ts";
 
 export interface ServerOptions {
   db: Database;
   port?: number;
   repo?: Repository;
+  llm?: LlmProvider;
 }
 
 /**
@@ -14,8 +17,9 @@ export interface ServerOptions {
  * Expõe `/health`, a página de Perfil (`/profiles`) e a API REST de Perfil.
  * Handlers finos: delegam ao Repository.
  */
-export function startServer({ db, port = 4445, repo }: ServerOptions) {
+export function startServer({ db, port = 4445, repo, llm }: ServerOptions) {
   const repository = repo ?? new SqliteRepo(db);
+  const llmProvider = llm ?? getLlmProvider();
 
   return Bun.serve({
     port,
@@ -47,6 +51,18 @@ export function startServer({ db, port = 4445, repo }: ServerOptions) {
         const id = decodeURIComponent(match[1]!);
         if (req.method === "GET") return handle(() => getProfile(repository, id));
         if (req.method === "PUT") return handle(() => updateProfile(repository, id, req));
+      }
+
+      // Avatar/personagem (Story 3.2)
+      const suggestMatch = pathname.match(/^\/api\/profiles\/([^/]+)\/avatar\/suggest$/);
+      if (suggestMatch && req.method === "POST") {
+        const id = decodeURIComponent(suggestMatch[1]!);
+        return handle(() => suggestAvatarsFor(repository, llmProvider, id));
+      }
+      const charMatch = pathname.match(/^\/api\/profiles\/([^/]+)\/character$/);
+      if (charMatch && req.method === "PUT") {
+        const id = decodeURIComponent(charMatch[1]!);
+        return handle(() => setCharacter(repository, id, req));
       }
 
       return new Response("Not found", { status: 404 });
@@ -105,4 +121,36 @@ function listProfiles(repo: Repository, url: URL): Response {
     );
   }
   return Response.json(repo.listProfiles(userId));
+}
+
+async function suggestAvatarsFor(
+  repo: Repository,
+  llm: LlmProvider,
+  id: string,
+): Promise<Response> {
+  const profile = repo.getProfile(id);
+  if (!profile) {
+    return Response.json({ error: "not_found", message: "perfil não encontrado" }, {
+      status: 404,
+    });
+  }
+  const suggestions = await suggestAvatars(llm, profile);
+  return Response.json({ suggestions });
+}
+
+async function setCharacter(
+  repo: Repository,
+  id: string,
+  req: Request,
+): Promise<Response> {
+  const profile = repo.getProfile(id);
+  if (!profile) {
+    return Response.json({ error: "not_found", message: "perfil não encontrado" }, {
+      status: 404,
+    });
+  }
+  const body = (await req.json().catch(() => ({}))) as { flow_character?: string };
+  // Default: personagem = nome do perfil quando não informado (AC3).
+  const character = body.flow_character?.trim() || resolveFlowCharacter(profile);
+  return Response.json(repo.setFlowCharacter(id, character));
 }
